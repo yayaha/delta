@@ -680,48 +680,6 @@ case class CheckpointProtectionPreDowngradeCommand(table: DeltaTableV2)
   }
 }
 
-case class RedirectWriterOnlyPreDowngradeCommand(table: DeltaTableV2)
-  extends PreDowngradeTableFeatureCommand
-    with DeltaLogging {
-  /**
-   * We disable the feature by removing [[DeltaConfigs.REDIRECT_WRITER_ONLY]].
-   *
-   * @return True if the property is removed. False otherwise.
-   */
-  override def removeFeatureTracesIfNeeded(spark: SparkSession): PreDowngradeStatus = {
-    // Make sure feature data/metadata exist before proceeding.
-    if (RedirectWriterOnlyFeature.validateDropInvariants(table, table.initialSnapshot)) {
-      return PreDowngradeStatus.DID_NOT_PERFORM_CHANGES
-    }
-
-    val properties = Seq(DeltaConfigs.REDIRECT_WRITER_ONLY.key)
-    AlterTableUnsetPropertiesDeltaCommand(
-      table, properties, ifExists = false, fromDropFeatureCommand = true).run(spark)
-    PreDowngradeStatus.PERFORMED_CHANGES
-  }
-}
-
-case class RedirectReaderWriterPreDowngradeCommand(table: DeltaTableV2)
-  extends PreDowngradeTableFeatureCommand
-    with DeltaLogging {
-  /**
-   * We disable the feature by removing [[DeltaConfigs.REDIRECT_READER_WRITER]].
-   *
-   * @return True if the property is removed. False otherwise.
-   */
-  override def removeFeatureTracesIfNeeded(spark: SparkSession): PreDowngradeStatus = {
-    // Make sure feature data/metadata exist before proceeding.
-    if (RedirectReaderWriterFeature.validateDropInvariants(table, table.initialSnapshot)) {
-      return PreDowngradeStatus.DID_NOT_PERFORM_CHANGES
-    }
-
-    val properties = Seq(DeltaConfigs.REDIRECT_READER_WRITER.key)
-    AlterTableUnsetPropertiesDeltaCommand(
-      table, properties, ifExists = false, fromDropFeatureCommand = true).run(spark)
-    PreDowngradeStatus.PERFORMED_CHANGES
-  }
-}
-
 case class RowTrackingPreDowngradeCommand(table: DeltaTableV2)
     extends PreDowngradeTableFeatureCommand
     with DeltaLogging {

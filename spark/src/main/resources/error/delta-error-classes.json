@@ -752,12 +752,6 @@
     ],
     "sqlState" : "XXKDS"
   },
-  "DELTA_COMMIT_INTERMEDIATE_REDIRECT_STATE" : {
-    "message" : [
-      "Cannot handle commit of table within redirect table state '<state>'."
-    ],
-    "sqlState" : "42P01"
-  },
   "DELTA_COMMIT_UNEXPECTED_DATA_CHANGE" : {
     "message" : [
       "Operation <operation> committed a <actionType> with dataChange = <actualDataChange>, but expected <expectedDataChange>."
@@ -2596,13 +2590,6 @@
     ],
     "sqlState" : "KD006"
   },
-  "DELTA_NO_REDIRECT_RULES_VIOLATED" : {
-    "message" : [
-      "Operation not allowed: <operation> cannot be performed on a table with redirect feature.",
-      "The no redirect rules are not satisfied <noRedirectRules>."
-    ],
-    "sqlState" : "42P01"
-  },
   "DELTA_NO_RELATION_TABLE" : {
     "message" : [
       "Table <tableIdent> not found"
@@ -3267,25 +3254,6 @@
     ],
     "sqlState" : "XXKDS"
   },
-  "DELTA_TABLE_INVALID_REDIRECT_STATE_TRANSITION" : {
-    "message" : [
-      "Unable to update table redirection state: Invalid state transition attempted.",
-      "The Delta table '<table>' cannot change from '<oldState>' to '<newState>'."
-    ],
-    "sqlState" : "22023"
-  },
-  "DELTA_TABLE_INVALID_REMOVE_TABLE_REDIRECT" : {
-    "message" : [
-      "Unable to remove table redirection for <table> due to its invalid state: <currentState>."
-    ],
-    "sqlState" : "KD007"
-  },
-  "DELTA_TABLE_INVALID_SET_UNSET_REDIRECT" : {
-    "message" : [
-      "Unable to SET or UNSET redirect property on <table>: current property '<currentProperty>' mismatches with new property '<newProperty>'."
-    ],
-    "sqlState" : "22023"
-  },
   "DELTA_TABLE_LOCATION_MISMATCH" : {
     "message" : [
       "The location of the existing table <tableName> is <existingTableLocation>. It doesn't match the specified location <tableLocation>."
@@ -3309,12 +3277,6 @@
       "<tableName> is not a Delta table. <operation> is only supported for Delta tables."
     ],
     "sqlState" : "0AKDD"
-  },
-  "DELTA_TABLE_UNRECOGNIZED_REDIRECT_SPEC" : {
-    "message" : [
-      "The Delta log contains unrecognized table redirect spec '<spec>'."
-    ],
-    "sqlState" : "42704"
   },
   "DELTA_TARGET_TABLE_FINAL_SCHEMA_EMPTY" : {
     "message" : [

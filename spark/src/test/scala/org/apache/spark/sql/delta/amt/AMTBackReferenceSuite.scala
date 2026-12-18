@@ -614,7 +614,7 @@ class AMTBackReferenceSuite
       // T1's overridden rebase drops the tombstone's back reference; the pre-conflict check already
       // passed on the intact actions, so only the post-conflict-resolution invariant can catch it.
       val txn1 = new OptimisticTransaction(
-          deltaLog, deltaLog.getInitialCatalogTable, deltaLog.update()) {
+          deltaLog, deltaLog.initialCatalogTable, deltaLog.update()) {
         override protected def resolveConflicts(
             currentTransactionInfo: CurrentTransactionInfo,
             firstWinningVersion: Long,

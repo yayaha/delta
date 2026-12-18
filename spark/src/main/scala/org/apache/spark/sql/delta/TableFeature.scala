@@ -25,7 +25,6 @@ import org.apache.spark.sql.delta.catalog.DeltaTableV2
 import org.apache.spark.sql.delta.commands.DeletionVectorUtils
 import org.apache.spark.sql.delta.commands.backfill.RowTrackingBackfillCommand
 import org.apache.spark.sql.delta.constraints.{Constraints, Invariants}
-import org.apache.spark.sql.delta.redirect.{RedirectReaderWriter, RedirectWriterOnly}
 import org.apache.spark.sql.delta.schema.SchemaMergingUtils
 import org.apache.spark.sql.delta.schema.SchemaUtils
 import org.apache.spark.sql.delta.sources.DeltaSQLConf
@@ -404,8 +403,6 @@ object TableFeature {
       CheckpointProtectionTableFeature)
     if (isTesting && testingFeaturesEnabled) {
       features ++= Set(
-        RedirectReaderWriterFeature,
-        RedirectWriterOnlyFeature,
         TestLegacyWriterFeature,
         TestLegacyReaderWriterFeature,
         TestWriterFeature,
@@ -713,62 +710,6 @@ object TimestampNTZTableFeature extends ReaderWriterFeature(name = "timestampNtz
     SchemaUtils.checkForTimestampNTZColumnsRecursively(metadata.schema)
   }
   override def failConcurrentTransactionsAtUpgrade: Boolean = false
-}
-
-object RedirectReaderWriterFeature
-  extends ReaderWriterFeature(name = "redirectReaderWriter-preview")
-  with FeatureAutomaticallyEnabledByMetadata with RemovableFeature {
-  override def metadataRequiresFeatureToBeEnabled(
-    protocol: Protocol,
-    metadata: Metadata,
-    spark: SparkSession
-  ): Boolean = RedirectReaderWriter.isFeatureSet(metadata)
-
-  override def automaticallyUpdateProtocolOfExistingTables: Boolean = true
-
-  override def preDowngradeCommand(table: DeltaTableV2): PreDowngradeTableFeatureCommand =
-    RedirectReaderWriterPreDowngradeCommand(table)
-
-  /**
-   * [[RedirectReaderWriterPreDowngradeCommand]] will try to remove
-   * [[DeltaConfigs.REDIRECT_READER_WRITER]],
-   * we check that here to make sure there is no concurrent txn that re-enables redirection.
-   */
-  override def validateDropInvariants(table: DeltaTableV2, snapshot: Snapshot): Boolean =
-    !RedirectReaderWriter.isFeatureSet(snapshot.metadata)
-
-  // There is no action that is associated with this feature.
-  override def actionUsesFeature(action: Action): Boolean = false
-
-  // There is no action associated with this feature, so we don't need to truncate history to remove
-  // the traces of it. Note that the table properties for this feature will be left in the history
-  // but legacy clients who don't understand this feature will simply ignore them.
-  override def requiresHistoryProtection: Boolean = false
-}
-
-object RedirectWriterOnlyFeature extends WriterFeature(name = "redirectWriterOnly-preview")
-  with FeatureAutomaticallyEnabledByMetadata with RemovableFeature {
-  override def metadataRequiresFeatureToBeEnabled(
-    protocol: Protocol,
-    metadata: Metadata,
-    spark: SparkSession
-  ): Boolean = RedirectWriterOnly.isFeatureSet(metadata)
-
-  override def automaticallyUpdateProtocolOfExistingTables: Boolean = true
-
-  override def preDowngradeCommand(table: DeltaTableV2): PreDowngradeTableFeatureCommand =
-    RedirectWriterOnlyPreDowngradeCommand(table)
-
-  /**
-   * [[RedirectWriterOnlyPreDowngradeCommand]] will try to remove
-   * [[DeltaConfigs.REDIRECT_WRITER_ONLY]],
-   * we check that here to make sure there is no concurrent txn that re-enables redirection.
-   */
-  override def validateDropInvariants(table: DeltaTableV2, snapshot: Snapshot): Boolean =
-    !RedirectWriterOnly.isFeatureSet(snapshot.metadata)
-
-  // Writer features should directly return false, as it is only used for reader+writer features.
-  override def actionUsesFeature(action: Action): Boolean = false
 }
 
 trait BinaryVariantTableFeature {

@@ -32,7 +32,6 @@ import org.apache.spark.sql.delta.commands.cdc.CDCReader
 import org.apache.spark.sql.delta.metering.{DeltaLogging, DeltaLoggingProvider}
 import org.apache.spark.sql.delta.sources.{DeltaDataSource, DeltaSourceUtils}
 import org.apache.spark.sql.delta.sources.DeltaSQLConf
-import org.apache.spark.sql.delta.sources.DeltaSQLConf.ENABLE_TABLE_REDIRECT_FEATURE
 import com.databricks.spark.util.TagDefinition
 import org.apache.hadoop.fs.Path
 
@@ -40,7 +39,7 @@ import org.apache.spark.sql.{DataFrame, Dataset, SaveMode, SparkSession}
 import org.apache.spark.sql.catalyst.TableIdentifier
 import org.apache.spark.sql.catalyst.analysis.{ResolvedTable, UnresolvedTable}
 import org.apache.spark.sql.catalyst.catalog.{CatalogTable, CatalogTableType, CatalogUtils}
-import org.apache.spark.sql.catalyst.plans.logical.{AnalysisHelper, LogicalPlan, SubqueryAlias}
+import org.apache.spark.sql.catalyst.plans.logical.{LogicalPlan, SubqueryAlias}
 import org.apache.spark.sql.catalyst.types.DataTypeUtils.toAttributes
 import org.apache.spark.sql.connector.catalog.{SupportsWrite, Table, TableCapability, TableCatalog, V2TableWithV1Fallback}
 import org.apache.spark.sql.connector.catalog.CatalogV2Implicits._
@@ -492,7 +491,7 @@ object DeltaTableV2 {
       options: Map[String, String] = Map.empty[String, String],
       timeTravelOpt: Option[DeltaTimeTravelSpec] = None
   ): DeltaTableV2 = {
-    val deltaTable = new DeltaTableV2(
+    new DeltaTableV2(
       spark,
       path,
       catalogTable = catalogTable,
@@ -500,33 +499,6 @@ object DeltaTableV2 {
       timeTravelOpt = timeTravelOpt,
       options = options
     )
-    if (spark == null || spark.sessionState == null ||
-        !spark.sessionState.conf.getConf(ENABLE_TABLE_REDIRECT_FEATURE)) {
-      return deltaTable
-    }
-    // This following code ensure passing the path and catalogTable of the redirected table object.
-    // Note: the DeltaTableV2 can only be created using this method.
-    AnalysisHelper.allowInvokingTransformsInAnalyzer {
-      val deltaLog = deltaTable.deltaLog
-      val rootDeltaLogPath = DeltaLog.logPathFor(deltaTable.rootPath.toString)
-      val finalDeltaLogPath = DeltaLog.formalizeDeltaPath(spark, options, rootDeltaLogPath)
-      if (finalDeltaLogPath == deltaLog.logPath) {
-        // If there is no redirection, use existing delta table.
-        deltaTable
-      } else {
-        // If there is redirection, use the catalogTable of deltaLog.
-        val catalogTable = deltaLog.getInitialCatalogTable
-        val newPath = new Path(deltaLog.dataPath.toUri)
-        new DeltaTableV2(
-          spark,
-          path = newPath,
-          catalogTable = catalogTable,
-          tableIdentifier = catalogTable.map(_.identifier.identifier),
-          timeTravelOpt = timeTravelOpt,
-          options = options
-        )
-      }
-    }
   }
 
   /** Resolves a path into a DeltaTableV2, leveraging standard v2 table resolution. */

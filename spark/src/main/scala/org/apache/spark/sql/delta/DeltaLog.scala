@@ -37,7 +37,6 @@ import org.apache.spark.sql.delta.commands.WriteIntoDelta
 import org.apache.spark.sql.delta.coordinatedcommits.CoordinatedCommitsUtils
 import org.apache.spark.sql.delta.files.{TahoeBatchFileIndex, TahoeLogFileIndex}
 import org.apache.spark.sql.delta.metering.{DeltaLogging, DeltaLoggingProvider, ThrottledEventLogger}
-import org.apache.spark.sql.delta.redirect.RedirectFeature
 import org.apache.spark.sql.delta.schema.{SchemaMergingUtils, SchemaUtils}
 import org.apache.spark.sql.delta.sources._
 import org.apache.spark.sql.delta.storage.ClosableIterator._
@@ -207,7 +206,6 @@ class DeltaLog private(
     "Use unsafeVolatileTableId instead", "18.0")
   def tableId: String = unsafeVolatileTableId
 
-  def getInitialCatalogTable: Option[CatalogTable] = initialCatalogTable
   /**
    * Combines the table id with the path of the table to ensure uniqueness. Normally the table id
    * should be globally unique, but nothing stops users from copying a Delta table directly to
@@ -1180,23 +1178,6 @@ object DeltaLog extends DeltaLogging {
     }
 
   /**
-   * Helper method for transforming a given delta log path to the consistent formal path format.
-   */
-  def formalizeDeltaPath(
-      spark: SparkSession,
-      options: Map[String, String],
-      rootPath: Path): Path = {
-    val fileSystemOptions = DeltaFileSystemOptions.buildFsOptions(spark, options)
-    // scalastyle:off deltahadoopconfiguration
-    val hadoopConf = spark.sessionState.newHadoopConfWithOptions(fileSystemOptions)
-    // scalastyle:on deltahadoopconfiguration
-    PathWithFileSystem
-      .withConf(rootPath, hadoopConf)
-      .fs
-      .makeQualified(rootPath)
-  }
-
-  /**
    * Helper function to be used with the forTableWithSnapshot calls. Thunk is a
    * partially applied DeltaLog.forTable call, which we can then wrap around with a
    * snapshot update. We use the system clock to avoid back-to-back updates.
@@ -1228,14 +1209,14 @@ object DeltaLog extends DeltaLogging {
       .withConf(rawPath, hadoopConf)
       .fs
       .makeQualified(rawPath)
-    def createDeltaLog(tablePath: Path = path): DeltaLog = recordDeltaOperation(
+    def createDeltaLog(): DeltaLog = recordDeltaOperation(
       null,
       "delta.log.create",
-      Map(TAG_TAHOE_PATH -> tablePath.getParent.toString)) {
+      Map(TAG_TAHOE_PATH -> path.getParent.toString)) {
         AnalysisHelper.allowInvokingTransformsInAnalyzer {
           new DeltaLog(
-            logPath = tablePath,
-            dataPath = tablePath.getParent,
+            logPath = path,
+            dataPath = path.getParent,
             options = fileSystemOptions,
             allOptions = options,
             clock = clock,
@@ -1277,39 +1258,7 @@ object DeltaLog extends DeltaLogging {
       }
     }
 
-    val deltaLog = initializeDeltaLog()
-    // The deltaLog object may be cached while other session updates table redirect property.
-    // To avoid this potential race condition, we would add a validation inside deltaLog.update
-    // method to ensure deltaLog points to correct place after snapshot is updated.
-    val redirectConfigOpt = RedirectFeature.needDeltaLogRedirect(
-      spark,
-      deltaLog,
-      initialCatalogTable
-    )
-    redirectConfigOpt.map { redirectConfig =>
-      val (redirectLoc, catalogTableOpt) = RedirectFeature
-        .getRedirectLocationAndTable(spark, deltaLog, redirectConfig)
-      val formalizedPath = formalizeDeltaPath(spark, options, redirectLoc)
-      //  with redirect prefix to prevent interference between redirection and normal access.
-      val redirectKey = new Path(RedirectFeature.DELTALOG_PREFIX, redirectLoc)
-      val deltaLogCacheKey = DeltaLogCacheKey(
-        redirectKey,
-        fileSystemOptions)
-      getOrCreateCache(spark.sessionState.conf).get(
-        deltaLogCacheKey,
-        () => {
-            var redirectedDeltaLog = new DeltaLog(
-              logPath = formalizedPath,
-              dataPath = formalizedPath.getParent,
-              options = fileSystemOptions,
-              allOptions = options,
-              clock = clock,
-              initialCatalogTable = catalogTableOpt
-            )
-            redirectedDeltaLog
-        }
-      )
-    }.getOrElse(deltaLog)
+    initializeDeltaLog()
   }
 
   /** Invalidate the cached DeltaLog object for the given `dataPath`. */
